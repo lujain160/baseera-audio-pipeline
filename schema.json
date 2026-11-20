@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AudioFeaturesPayload",
+  "description": "عقد البيانات القياسي لمخرجات وحدة المعالجة الصوتية الطرفية (/audio_pipeline)",
+  "type": "object",
+  "required": [
+    "sample_rate",
+    "channels",
+    "duration_sec",
+    "features",
+    "privacy"
+  ],
+  "properties": {
+    "sample_rate": {
+      "type": "integer",
+      "const": 16000
+    },
+    "channels": {
+      "type": "integer",
+      "const": 1
+    },
+    "duration_sec": {
+      "type": "number",
+      "minimum": 0
+    },
+    "features": {
+      "type": "object",
+      "required": [
+        "mfccs_mean",
+        "mfccs_std",
+        "jitter_local",
+        "shimmer_local",
+        "f0_mean",
+        "f0_std",
+        "hnr_mean"
+      ],
+      "properties": {
+        "mfccs_mean": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 13,
+          "maxItems": 13
+        },
+        "mfccs_std": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 13,
+          "maxItems": 13
+        },
+        "jitter_local": {
+          "type": "number",
+          "description": "Local Jitter (%)"
+        },
+        "shimmer_local": {
+          "type": "number",
+          "description": "Local Shimmer (%)"
+        },
+        "f0_mean": {
+          "type": "number",
+          "description": "Fundamental Frequency F0 mean (Hz)"
+        },
+        "f0_std": {
+          "type": "number",
+          "description": "Fundamental Frequency F0 std (Hz)"
+        },
+        "hnr_mean": {
+          "type": "number",
+          "description": "Harmonics-to-Noise Ratio (dB)"
+        }
+      }
+    },
+    "privacy": {
+      "type": "object",
+      "required": [
+        "raw_audio_deleted",
+        "processed_locally"
+      ],
+      "properties": {
+        "raw_audio_deleted": {
+          "type": "boolean"
+        },
+        "processed_locally": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
