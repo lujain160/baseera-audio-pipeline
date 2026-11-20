@@ -9,7 +9,7 @@
 ## طريقة الاستخدام
 
 ```python
-from audio_pipeline import extract_features
+from feature_extractor import extract_features
 
 # في وضع الاستدلال الفوري (يحذف الملف الخام تلقائياً)
 json_output = extract_features("sample.wav", delete_source=True, as_json=True)
