@@ -73,11 +73,13 @@ class HttpAnalysisModel:
     العقد المتوقع من الخدمة الخارجية::
 
         POST {ANALYSIS_MODEL_URL}
-        {"features": {...}, "schema_version": "1"}
+        {"features": {...}, "schema_version": "2"}
 
         -> 200 {"score": 0.34, "band": "moderate",
                 "model_version": "1.4.0", "quality_flags": ["low_snr"]}
 
+    The optional context is forwarded, while client identifiers and local
+    deletion assertions are deliberately excluded.
     المفتاح، إن وُجد، يُرسل في ترويسة ``Authorization`` ولا يُسجَّل أبدًا.
     """
 
@@ -98,8 +100,12 @@ class HttpAnalysisModel:
             headers["Authorization"] = f"Bearer {self._api_key}"
 
         payload = {
-            "features": features.model_dump(exclude_none=True, mode="json"),
-            "schema_version": "1",
+            "features": features.model_dump(
+                exclude_none=True,
+                exclude={"audio_deleted_locally", "user_id"},
+                mode="json",
+            ),
+            "schema_version": "2",
         }
         started = time.perf_counter()
         try:

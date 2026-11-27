@@ -11,33 +11,24 @@
 
 ```
 backend_api/
-├── main.py                     # إنشاء التطبيق، وصف OpenAPI، تجميع الراوترات
-├── config.py                   # الإعدادات من متغيرات البيئة (Settings.from_env)
-├── errors.py                   # استثناءات النطاق + معالجات أخطاء موحّدة
-├── logging_utils.py            # معرّف الطلب، تسجيل بلا محتوى، إخفاء المعرّفات
-├── api/
-│   ├── deps.py                 # حاوية التبعيات (AppContainer) وحقنها
-│   ├── routes_analyze.py       # POST /analyze-features
-│   ├── routes_baseline.py      # POST /baseline  (+ GET /baseline/{subject_key})
-│   ├── routes_report.py        # POST /report/pdf
-│   └── routes_health.py        # GET /health  (حالة التكاملات)
-├── schemas/                    # نماذج Pydantic للطلبات والاستجابات
-│   ├── features.py             # VocalFeatures + RecordingQuality + تحقق الاتساق
-│   ├── analysis.py             # نتيجة التحليل والتفسير والتنبيهات
-│   ├── baseline.py             # خط الأساس
-│   ├── report.py               # طلب التقرير
-│   └── common.py               # الأخطاء، التنبيهات، إخلاء المسؤولية
-├── services/                   # منطق النطاق (قابل للاستبدال)
-│   ├── analyzer.py             # تكامل نموذج التحليل (واجهة + تنفيذات)
-│   ├── retriever.py            # طبقة الاسترجاع (R)
-│   ├── interpretation.py       # محرك التفسير (RAG + صياغة عربية)
-│   ├── baseline_store.py       # مخزن خط الأساس (واجهة + تنفيذان)
-│   ├── analysis_repository.py  # حفظ نتائج التحليل لتمكين التقرير بالمعرّف
-│   ├── pdf_report.py           # توليد PDF
-│   └── arabic_text.py          # تشكيل النص العربي وترتيبه للطباعة
-├── assets/fonts/               # DejaVuSans (+Bold) ورخصته — لتوليد PDF عربي
+├── README.md
 ├── requirements.txt
-└── .env.example
+├── .env.example
+├── verification/
+└── backend_api/
+    ├── main.py                 # إنشاء التطبيق، وصف OpenAPI، تجميع الراوترات
+    ├── config.py               # الإعدادات من متغيرات البيئة (Settings.from_env)
+    ├── errors.py               # استثناءات النطاق + معالجات أخطاء موحّدة
+    ├── logging_utils.py        # معرّف الطلب، تسجيل بلا محتوى، إخفاء المعرّفات
+    ├── api/
+    │   ├── deps.py             # حاوية التبعيات (AppContainer) وحقنها
+    │   ├── routes_analyze.py   # POST /analyze-features
+    │   ├── routes_baseline.py  # POST /baseline (+ GET /baseline/{subject_key})
+    │   ├── routes_report.py    # POST /report/pdf
+    │   └── routes_health.py   # GET /health (حالة التكاملات)
+    ├── schemas/                # نماذج Pydantic للطلبات والاستجابات
+    ├── services/               # منطق النطاق (قابل للاستبدال)
+    └── assets/fonts/           # خط عربي ورخصته لتوليد PDF
 ```
 
 فصل المسؤوليات: التوجيه في `api/`، التحقق في `schemas/`، التكاملات والتوليد في
@@ -48,9 +39,9 @@ backend_api/
 ## 2) التشغيل
 
 ```bash
-# من مجلد المشروع (الجذر الذي يحتوي backend_api/)
+cd backend_api
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r backend_api/requirements.txt
+pip install -r requirements.txt
 
 # التشغيل (الإعدادات الافتراضية تعلن أن نموذج التحليل غير مهيأ)
 uvicorn backend_api.main:app --reload --host 0.0.0.0 --port 8000
@@ -58,7 +49,7 @@ uvicorn backend_api.main:app --reload --host 0.0.0.0 --port 8000
 
 * التوثيق التفاعلي: <http://127.0.0.1:8000/docs>
 * مخطط OpenAPI: <http://127.0.0.1:8000/openapi.json>
-* المسارات الثلاثة ظاهرة في `/docs`: `POST /analyze-features`، `POST /baseline`، `POST /report/pdf`.
+* المسارات الأساسية ظاهرة في `/docs`: `/health`، `/analyze-features`، `/baseline`، `/report/pdf`.
 
 لتشغيل مسار تحليلي كامل محليًا (بيانات محاكاة، ليست تحليلًا حقيقيًا):
 
@@ -106,6 +97,8 @@ curl -s -X POST http://127.0.0.1:8000/analyze-features \
   -H 'Content-Type: application/json' \
   -d '{
     "duration_sec": 6.4,
+    "context_tag": "normal",
+    "audio_deleted_locally": true,
     "f0_mean_hz": 142.3, "f0_std_hz": 18.7,
     "f0_min_hz": 96.0, "f0_max_hz": 205.4,
     "jitter_local_pct": 1.12, "shimmer_local_pct": 3.45,
@@ -116,6 +109,11 @@ curl -s -X POST http://127.0.0.1:8000/analyze-features \
                           "is_environment_quiet": true}
   }'
 ```
+
+`context_tag` اختياري، ويقبل `normal` أو `after_exercise` أو `temporary_cold`.
+أما `audio_deleted_locally` فهو إقرار من التطبيق ولا يمكن للخادم التحقق منه؛
+لا يُرسل هذا الحقل إلى خدمة النموذج الخارجية. يقبل `user_id` مبهمًا اختياريًا فقط،
+ولا يُسجل أو يُرسل إلى خدمة النموذج. لا ترسل اسمًا أو بريدًا أو رقم هوية أو صوتًا.
 
 قواعد التحقق: `extra="forbid"` (أي حقل غير معرّف يُرفض)، نطاقات لكل مؤشر، اشتراط
 **ثلاث خصائص جوهرية على الأقل**، اتساق `f0_min ≤ f0_mean ≤ f0_max`، ومدة ≥ ثانيتين
@@ -214,8 +212,9 @@ curl -s -X POST http://127.0.0.1:8000/analyze-features \
 
 1. **نموذج التحليل** — لا يوجد نموذج مدرَّب. المطلوب ربط `ANALYSIS_MODEL_URL` بخدمة
    تستجيب للعقد التالي:
-   `POST {"features": {...}, "schema_version": "1"}` ←
+   `POST {"features": {..., "context_tag": "normal"}, "schema_version": "2"}` ←
    `200 {"score": 0.34, "band": "moderate|low|high", "model_version": "1.4.0", "quality_flags": ["low_snr"]}`.
+   لا تتضمن الحمولة `user_id` أو `audio_deleted_locally`.
    للربط داخل العملية: نفّذ `AnalysisModel.analyze` واستبدل التبعية في `api/deps.py`.
 2. **قاعدة المعرفة (RAG)** — لا يشحن المستودع أي محتوى سريري أو مراجع. المطلوب ملف
    JSONL يوفّره المشغّل عبر `RETRIEVAL_KB_PATH`، كل سطر:
@@ -260,7 +259,13 @@ curl -s -X POST http://127.0.0.1:8000/analyze-features \
 
 ## 10) حالة التحقق
 
-تم التحقق **يدويًا** (لم تُضف اختبارات ولم تُشغَّل أي مجموعة اختبارات، وفق المطلوب):
+تُشغّل اختبارات عقد التحليل ودمج Backend وإنشاء PDF من جذر المشروع:
+
+```bash
+PYTHONPATH=backend_api python -m pytest integration_demo/tests -q
+```
+
+تم التحقق يدويًا من بقية الحالات أدناه:
 
 * بناء التطبيق واستخراج `openapi.json`: المسارات `/analyze-features`، `/baseline`،
   `/baseline/{subject_key}`، `/report/pdf`، `/health` ظاهرة.

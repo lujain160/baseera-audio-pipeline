@@ -1,0 +1,19 @@
+{
+  "sample_kind": "synthetic_non_clinical",
+  "sample_rate": 16000,
+  "channels": 1,
+  "duration_sec": 10.0,
+  "features": {
+    "mfccs_mean": [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2],
+    "mfccs_std": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+    "jitter_local": 0.0112,
+    "shimmer_local": 0.0345,
+    "f0_mean": 145.2,
+    "f0_std": 18.7,
+    "hnr_mean": 21.8
+  },
+  "privacy": {
+    "raw_audio_deleted": true,
+    "processed_locally": true
+  }
+}

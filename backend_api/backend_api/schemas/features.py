@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import math
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -93,6 +93,21 @@ class VocalFeatures(BaseModel):
         le=300,
         description="مدة التسجيل بالثواني (بحد أقصى 300).",
         examples=[6.4],
+    )
+    context_tag: Literal["normal", "after_exercise", "temporary_cold"] | None = Field(
+        default=None,
+        description="سياق التسجيل الذي اختاره المستخدم؛ لا يُعد تشخيصًا أو نتيجة تحليل.",
+    )
+    user_id: str | None = Field(
+        default=None,
+        min_length=8,
+        max_length=64,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$",
+        description="معرّف مبهم اختياري؛ يُمنع استخدام اسم أو بريد أو رقم هوية.",
+    )
+    audio_deleted_locally: bool | None = Field(
+        default=None,
+        description="إقرار من العميل بحذف التسجيل محليًا؛ لا يستطيع الخادم التحقق منه.",
     )
     f0_mean_hz: FiniteFloat | None = Field(
         default=None, ge=40, le=800, description="متوسط التردد الأساسي (F0) بالهرتز."

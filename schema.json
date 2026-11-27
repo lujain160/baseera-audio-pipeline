@@ -23,6 +23,22 @@
       "type": "number",
       "minimum": 0
     },
+    "context_tag": {
+      "type": "string",
+      "enum": ["normal", "after_exercise", "temporary_cold"],
+      "description": "Optional recording context; not a diagnosis."
+    },
+    "user_id": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$",
+      "description": "Optional opaque identifier only; never use personally identifying data."
+    },
+    "audio_deleted_locally": {
+      "type": "boolean",
+      "description": "Client assertion only; the server cannot verify local deletion."
+    },
     "features": {
       "type": "object",
       "required": [
@@ -53,11 +69,11 @@
         },
         "jitter_local": {
           "type": "number",
-          "description": "Local Jitter (%)"
+          "description": "Praat local jitter ratio; convert to percent for the backend API"
         },
         "shimmer_local": {
           "type": "number",
-          "description": "Local Shimmer (%)"
+          "description": "Praat local shimmer ratio; convert to percent for the backend API"
         },
         "f0_mean": {
           "type": "number",

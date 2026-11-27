@@ -1,4 +1,4 @@
-# تبعيات backend_api
+# Backend API dependencies
 # ثُبِّتت جميعها في بيئة التطوير الحالية، ولا توجد تبعيات غير مستخدمة.
 
 # --- إطار الواجهة الخلفية (مطلوب بحكم المتطلبات) ---
@@ -21,6 +21,6 @@ reportlab==5.1.2
 arabic-reshaper==3.1.0
 python-bidi==0.6.12
 
-# ملاحظة: الخط العربي المضمَّن assets/fonts/DejaVuSans.ttf مرفق مع الوحدة
+# ملاحظة: الخط العربي المضمَّن backend_api/assets/fonts/DejaVuSans.ttf مرفق مع الوحدة
 # (رخصة حرة — انظر assets/fonts/LICENSE-DejaVu.txt) وليس حزمة pip.
-# لا توجد تبعيات اختبار مطلوبة؛ لم تُضف اختبارات.
+# اختبارات الدمج موجودة في integration_demo/tests.

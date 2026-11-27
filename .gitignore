@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Flutter and Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+build/
+coverage/
+
+# Android and iOS build output
+.gradle/
+Pods/
+.symlinks/
+local.properties
+ios/Flutter/.last_build_id
+
+# Local configuration and editor files
+.env
+**/.env
+**/.env.*
+!**/.env.example
+.idea/
+*.iml
+.DS_Store

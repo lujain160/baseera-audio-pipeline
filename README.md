@@ -11,12 +11,19 @@
 | `audio_pipeline/` | تسجيل أو قراءة الصوت، التحويل إلى 16 kHz أحادي القناة، واستخراج الخصائص | منفذة |
 | `ml_engine/` | التحقق من عقد الخصائص، خط الأساس، والتنبؤ عند توفير نموذج مدرّب | منفذة جزئيًا؛ لا يوجد نموذج مدرّب مضمّن |
 | `backend_api/` | واجهة FastAPI للتحليل وخط الأساس وإنشاء تقرير PDF | منفذة |
-| `mobile_flutter/` | واجهة Flutter للتسجيل أو رفع الصوت وعرض النتيجة والتقرير | غير متضمنة في نسخة المستودع الحالية |
-| `integration_demo/` | مثال دمج مستقل يوضح تمرير الصوت والخصائص عبر المكونات | غير متضمنة كحزمة منفصلة؛ يوجد الربط في `integration.py` |
+| `mobile_flutter/` | واجهة Flutter ثنائية اللغة للتسجيل المحلي، اختيار السياق، عرض النتيجة ومشاركة PDF | واجهة العرض موجودة مع تبديل الوضعين ولوحة ألوان؛ استخراج الخصائص على الجهاز غير موصول، ووضع العرض يستخدم خصائص اصطناعية معلنة |
+| `integration_demo/` | مثال دمج واختبارات من البداية للنهاية ببيانات اصطناعية غير سريرية | منفذة؛ لا تنشئ صوتًا ولا تستخدم نموذجًا حقيقيًا |
 
 تكون وحدتا `audio_pipeline/` و`ml_engine/` مستقلتين قدر الإمكان، ويتوسطهما عقد
-بيانات موحّد في `schema.json`. تعمل واجهة `backend_api/` على الخصائص المستخرجة
-مسبقًا ولا تستقبل ملفًا صوتيًا خامًا في مسار التحليل الحالي.
+بيانات موحّد في `schema.json`. يحوّل `integration.py` حمولة الاستخراج إلى مخطط
+`backend_api/` مع تحويل وحدتي Jitter وShimmer من النسبة إلى المئة. تعمل واجهة
+`backend_api/` على الخصائص المستخرجة مسبقًا ولا تستقبل ملفًا صوتيًا خامًا.
+
+تطبيق Flutter يسجل في مجلد مؤقت محلي فقط. لا توجد حاليًا خوارزمية DSP مكتملة في
+Dart؛ لذلك يبقى التحليل الإنتاجي معطلًا في التطبيق. وضع العرض يتخلص من التسجيل ثم
+يرسل خصائص اصطناعية ثابتة إلى المحلل التوضيحي، وتظهر المحاكاة بوضوح في الواجهة.
+المعرّف الوحيد في وضع العرض هو `demo_user_01` غير الشخصي؛ لا يُقبل اسم أو بريد أو
+رقم هوية، ولا يُمرر المعرّف إلى النموذج الخارجي.
 
 ## عقد البيانات الموحد (JSON Contract)
 
@@ -60,7 +67,14 @@
 وأطوال المصفوفات والحقول المطلوبة.
 
 لا تمرر الحمولة أو متجه الـ31 قيمة الصوت الخام إلى واجهة Backend. يُنقل فقط JSON
-المشتق من الخصائص، ما يحافظ على فصل المعالجة الصوتية عن حفظ النماذج والنتائج.
+المشتق من الخصائص. يقبل Backend أيضًا `context_tag` اختياريًا بالقيم `normal` أو
+`after_exercise` أو `temporary_cold`. يقبل `user_id` فقط كمعرّف مبهم اختياري.
+الحقل `audio_deleted_locally` إقرار من العميل وليس تحققًا من الخادم؛ كلا الحقلين
+لا يُمرران إلى خدمة النموذج الخارجية.
+
+واجهة Backend لها مخطط طلب مستقل (مثل `f0_mean_hz` و`jitter_local_pct`) موثق في
+OpenAPI؛ يحول `integration.py` عقد `schema.json` إليه. لا يُرسل الصوت الخام ولا
+يُحفظ في Backend أو قاعدة البيانات.
 
 ## الخصوصية
 
@@ -92,8 +106,24 @@
 │   ├── predict.py
 │   ├── train.py
 │   └── tests/test_contract.py
-├── backend_api/             # واجهة FastAPI والتقارير والخدمات
-├── integration.py           # جسر الصوت إلى متجه التعلم الآلي
+├── backend_api/
+│   ├── README.md
+│   ├── requirements.txt
+│   ├── .env.example
+│   └── backend_api/         # واجهة FastAPI والتقارير والخدمات
+├── mobile_flutter/
+│   ├── lib/
+│   │   ├── models/
+│   │   ├── screens/
+│   │   └── services/
+│   ├── android/
+│   ├── ios/
+│   └── test/
+├── integration_demo/
+│   ├── samples/
+│   ├── tests/
+│   └── run_demo.py
+├── integration.py           # محولات عقد الصوت وML وBackend
 ├── schema.json              # عقد JSON الموحد
 └── requirements.txt         # تبعيات خط الصوت والتعلم الآلي
 ```
@@ -113,7 +143,7 @@ python -m pip install -r requirements.txt
 لحزمة Backend منفصلة، استخدم متطلبات Backend داخل البيئة نفسها أو بيئة خاصة بها:
 
 ```bash
-python -m pip install -r backend_api/backend_api/requirements.txt
+python -m pip install -r backend_api/requirements.txt
 ```
 
 بيئة Python على Ubuntu قد ترفض التثبيت النظامي بسبب PEP 668؛ البيئة الافتراضية هي
@@ -132,15 +162,16 @@ from audio_pipeline.feature_extractor import extract_features
 
 payload = extract_features(
     "sample.wav",
-    delete_source=False,
+    delete_source=True,
     as_json=False,
 )
 print(payload)
 PY
 ```
 
-للخصوصية المؤقتة، استخدم `delete_source=True`. عند الحذف سيطلب `extract_features`
-كتابة فوق الملف أولاً ثم حذفه بعد اكتمال المعالجة، وفق تنفيذ الوحدة.
+الحذف مفعّل افتراضيًا في جسر التكامل. تحاول الوحدة الكتابة فوق الملف ثم حذفه،
+لكن أنظمة الملفات الحديثة ووسائط SSD لا تضمن المسح الآمن الفيزيائي. احتفظ بنسخ
+التدريب فقط عند الضرورة وببيانات مصرح بها وفي بيئة آمنة.
 
 المخرجات JSON:
 
@@ -148,7 +179,7 @@ PY
 python - <<'PY'
 from audio_pipeline.feature_extractor import extract_features
 
-print(extract_features("sample.wav", delete_source=False, as_json=True))
+print(extract_features("sample.wav", delete_source=True, as_json=True))
 PY
 ```
 
@@ -158,15 +189,16 @@ PY
 python - <<'PY'
 from integration import extract_for_ml, save_payload
 
-payload, vector = extract_for_ml("sample.wav", delete_source=False)
+payload, vector = extract_for_ml("sample.wav")
 print(payload)
 print(vector.shape)  # (1, 31)
 
-save_payload("sample.wav", "outputs/payload.json", delete_source=False)
+save_payload("sample.wav", "outputs/payload.json")
 PY
 ```
 
-لعينة مؤقتة تُحذف بعد الاستخراج، استخدم `delete_source=True`.
+لبيانات التدريب المصرح بها التي يجب الاحتفاظ بها، مرّر `delete_source=False`
+صراحةً؛ لن يكمل الجسر التحويل إذا فشل حذف ملف صوت مطلوب حذفه.
 
 ### 3) خط الأساس
 
@@ -217,26 +249,70 @@ ENABLE_DEMO_ANALYZER=true python -m uvicorn backend_api.main:app --port 8000
 
 عند غياب نموذج التحليل، يجب أن يعيد مسار التحليل `503` ولا يُختلق تشخيص أو نتيجة.
 التفاصيل الكاملة للبيئة والمسارات والتشغيل في
-[`backend_api/backend_api/README.md`](backend_api/backend_api/README.md).
+[`backend_api/README.md`](backend_api/README.md).
 
-### 6) تطبيق Flutter وحزمة Integration Demo
+### 6) تطبيق Flutter
 
-غير متضمنتين في نسخة المستودع الحالية. عند إضافتهما، يلزم تشغيلهما بصورة مستقلة
-وتوثيق أوامر تهيئة خاصة بكل منهما دون إدخال تبعيات أو اتصال مطلوب تلقائيًا.
+ابدأ Backend بوضع العرض في نافذة طرفية أولى:
 
-التدفق المقترح للتطبيق/التجربة:
+```bash
+cd backend_api
+ENABLE_DEMO_ANALYZER=true python -m uvicorn backend_api.main:app --host 0.0.0.0 --port 8000
+```
+
+ثم شغّل التطبيق على Android Emulator في نافذة ثانية:
+
+```bash
+cd mobile_flutter
+flutter pub get
+flutter test
+flutter run --dart-define=DEMO_MODE=true
+```
+
+العنوان الافتراضي `http://10.0.2.2:8000` خاص بمحاكي Android. لمُحاكي iOS استخدم
+`--dart-define=API_BASE_URL=http://127.0.0.1:8000`، وللهاتف الفعلي استخدم عنوان
+IP المحلي للحاسوب. في وضع العرض يسجل التطبيق عينة محلية لعشر ثوانٍ، يحذف ملفها
+قبل الاتصال، ثم يرسل خصائص اصطناعية لا تمثل التسجيل.
+
+في التشغيل العادي لا يفعّل التطبيق التسجيل/التحليل بعد، إذ يلزم تنفيذ واختبار
+مستخرج خصائص صوتية محلي لدارت أولًا؛ لن يرفع التطبيق ملف الصوت إلى Backend.
+الواجهة ثنائية اللغة، وتتيح اختيار سياق العينة وعرض النتيجة ومشاركة PDF، مع بيان
+واضح عندما تكون النتيجة محاكاة.
+
+تتضمن الواجهة زرًا للتبديل بين الوضعين النهاري والليلي، ولوحة لاختيار لون الواجهة
+من عشرة ألوان جاهزة. يطبّق اللون المختار على الثيمين طوال جلسة التطبيق، ويعود
+اللون الافتراضي عند إعادة تشغيله. يظهر ظل على زر التسجيل الطويل عند تمرير الفأرة
+فوقه على الأجهزة التي تدعم التحويم. بعد التسجيل تظهر بطاقة حالة توضح أن الصوت
+مؤقت ويُحذف تلقائيًا بعد استخراج الخصائص؛ البطاقة شرح مؤقت فقط، وتبقى حتى يحذفها
+المستخدم أو يغلق التطبيق، ولا تحفظ ملف الصوت.
+
+### 7) تجربة التكامل والاختبارات من البداية للنهاية
+
+من جذر المشروع ومع تثبيت متطلبات Backend:
+
+```bash
+PYTHONPATH=backend_api python -m integration_demo.run_demo
+PYTHONPATH=backend_api python -m pytest integration_demo/tests -q
+```
+
+يستعمل العرض بيانات خصائص اصطناعية معلنة، ويفعّل المحلل التوضيحي داخل العملية،
+ثم يختبر التحليل وإنشاء PDF. لا يتطلب تسجيل صوت أو نموذجًا مدربًا، ولا يحفظ
+التقرير الناتج.
+
+التدفق الفعلي للتطبيق/التجربة:
 
 ```text
 صوت التطبيق
   -> audio_pipeline.extract_features
   -> payload JSON وفق schema.json
-  -> ml_engine.payload_to_vector / backend_api
+  -> integration.payload_to_backend_features
+  -> backend_api
   -> النتيجة غير التشخيصية
   -> عرض Flutter أو تقرير PDF
 ```
 
-لا يرسل تطبيق Flutter الملف الصوتي الخام إلى Backend؛ ينشئ التطبيق الخصائص محليًا أو
-يرسلها إلى Backend بعد اكتمال المعالجة وفق عقد الخصائص.
+لا يرسل تطبيق Flutter الملف الصوتي الخام إلى Backend. يلزم توصيل مستخرج محلي قبل
+تفعيل التحليل الحقيقي؛ أما وضع العرض فيستخدم بيانات اصطناعية فقط.
 
 ## الاختبارات
 
@@ -245,7 +321,10 @@ ENABLE_DEMO_ANALYZER=true python -m uvicorn backend_api.main:app --port 8000
 ```bash
 python -m pytest ml_engine/tests -q
 python -m pytest audio_pipeline/tests -q
+PYTHONPATH=backend_api python -m pytest integration_demo/tests -q
 ```
+
+من مجلد `mobile_flutter/` شغّل `flutter test` و`flutter analyze`.
 
 اختبار صوت مستقل غير موجّه لـpytest:
 
@@ -268,6 +347,8 @@ python -m pip check
 حالة الاختبارات المعروفة عند التحقق المحلي:
 
 - 3 اختبارات عقد/تحقق ML نجحت.
+- اختبارات Flutter تغطي عقد الطلب، أخطاء API، تبديل الثيم ولوحة الألوان وبطاقة حالة التسجيل.
+- اختبارات `integration_demo/` تغطي تحويل الوحدات، سياق التسجيل، التحليل وPDF.
 - اختبار الصوت المستقل نجح وأنتج قياسات صحيحة.
 - تطبيق FastAPI استورد بنجاح وأنشأ مخطط OpenAPI بخمس مسارات.
 - لا توجد تعارضات تبعيات في البيئة الافتراضية.
@@ -276,5 +357,7 @@ python -m pip check
 
 - يلزم توفير بيانات حقيقية ومصرح بها وموسومة للفئات المطلوبة قبل تدريب نموذج.
 - لا يوجد في التسليم الحالي بيانات مصنفة أو نموذج مدرب أو قاعدة معرفة سريرية.
+- لا تصنّف هذه النسخة الأمراض إلى فئات تنفسية/عصبية/قلبية؛ يلزم نموذج وبيانات
+  موثقة ومراجعة مختصين، ولا يجوز استبدال ذلك بعينة اصطناعية.
 - لا تُعد مؤشرات MFCC أو Jitter أو Shimmer أو F0 أو HNR تشخيصًا منفردًا.
 - كل نتيجة تجريبية يجب أن تحمل بيانًا بأنها غير تشخيصية وأنها لا تحل محل تقييم مختص.
