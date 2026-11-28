@@ -9,6 +9,8 @@ abstract interface class AudioCaptureService {
     required void Function(int secondsRemaining) onCountdown,
   });
 
+  Future<void> cancelCapture();
+
   Future<void> deleteRecording(String path);
 }
 
@@ -17,45 +19,105 @@ class DeviceAudioCaptureService implements AudioCaptureService {
     : _recorder = recorder ?? AudioRecorder();
 
   final AudioRecorder _recorder;
+  Completer<void>? _captureCancellation;
+  Completer<void>? _captureFinished;
 
   @override
   Future<String> captureTenSeconds({
     required void Function(int secondsRemaining) onCountdown,
   }) async {
-    if (!await _recorder.hasPermission()) {
-      throw const AudioCaptureException('لم يُمنح التطبيق إذن استخدام الميكروفون.');
+    if (_captureFinished != null) {
+      throw const AudioCaptureException('يوجد تسجيل صوتي قيد التنفيذ.');
     }
-    if (!await _recorder.isEncoderSupported(AudioEncoder.wav)) {
-      throw const AudioCaptureException('تسجيل WAV غير مدعوم على هذا الجهاز.');
-    }
+    final cancellation = Completer<void>();
+    final finished = Completer<void>();
+    _captureCancellation = cancellation;
+    _captureFinished = finished;
 
-    final directory = await getTemporaryDirectory();
-    final path =
-        '${directory.path}/basira-${DateTime.now().microsecondsSinceEpoch}.wav';
-    await _recorder.start(
-      const RecordConfig(
-        encoder: AudioEncoder.wav,
-        sampleRate: 16000,
-        numChannels: 1,
-      ),
-      path: path,
-    );
+    String? path;
+    var recorderStarted = false;
 
     try {
-      for (var remaining = 10; remaining > 0; remaining--) {
-        onCountdown(remaining);
-        await Future<void>.delayed(const Duration(seconds: 1));
+      if (!await _recorder.hasPermission()) {
+        throw const AudioCaptureException(
+          'لم يُمنح التطبيق إذن استخدام الميكروفون.',
+        );
       }
-      final recordedPath = await _recorder.stop();
+      if (!await _recorder.isEncoderSupported(AudioEncoder.wav)) {
+        throw const AudioCaptureException(
+          'تسجيل WAV غير مدعوم على هذا الجهاز.',
+        );
+      }
+      if (cancellation.isCompleted) {
+        throw const AudioCaptureCancelledException();
+      }
+
+      final directory = await getTemporaryDirectory();
+      path =
+          '${directory.path}/basira-${DateTime.now().microsecondsSinceEpoch}.wav';
+      await _recorder.start(
+        const RecordConfig(
+          encoder: AudioEncoder.wav,
+          sampleRate: 16000,
+          numChannels: 1,
+        ),
+        path: path,
+      );
+      recorderStarted = true;
+
+      for (var remaining = 10; remaining > 0; remaining--) {
+        if (cancellation.isCompleted) {
+          throw const AudioCaptureCancelledException();
+        }
+        onCountdown(remaining);
+        await Future.any<void>([
+          Future<void>.delayed(const Duration(seconds: 1)),
+          cancellation.future,
+        ]);
+      }
+
+      final recordedPath = await _recorder.stop().timeout(
+        const Duration(seconds: 4),
+        onTimeout: () => throw const AudioCaptureException(
+          'تأخر إيقاف التسجيل الصوتي على النظام (تجاوز المهلة الزمنية).',
+        ),
+      );
+      recorderStarted = false;
+      onCountdown(0);
+
+      if (cancellation.isCompleted) {
+        path = recordedPath ?? path;
+        throw const AudioCaptureCancelledException();
+      }
+
       if (recordedPath == null || recordedPath.isEmpty) {
         throw const AudioCaptureException('لم ينتج عن التسجيل ملف صوت صالح.');
       }
       return recordedPath;
     } catch (_) {
-      await _recorder.cancel();
-      await deleteRecording(path);
+      try {
+        if (recorderStarted) {
+          await _recorder.cancel().timeout(const Duration(seconds: 2));
+        }
+      } finally {
+        if (path != null) await deleteRecording(path);
+      }
       rethrow;
+    } finally {
+      _captureCancellation = null;
+      _captureFinished = null;
+      if (!finished.isCompleted) finished.complete();
     }
+  }
+
+  @override
+  Future<void> cancelCapture() async {
+    final cancellation = _captureCancellation;
+    final finished = _captureFinished;
+    if (cancellation == null || finished == null) return;
+
+    if (!cancellation.isCompleted) cancellation.complete();
+    await finished.future;
   }
 
   @override
@@ -79,4 +141,8 @@ class AudioCaptureException implements Exception {
 
   @override
   String toString() => message;
+}
+
+class AudioCaptureCancelledException implements Exception {
+  const AudioCaptureCancelledException();
 }

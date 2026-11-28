@@ -50,12 +50,74 @@ class _BasiraAppState extends State<BasiraApp> {
       brightness: brightness,
     );
     final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
     );
 
     return ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
+      scaffoldBackgroundColor: brightness == Brightness.light
+          ? const Color(0xff07172d)
+          : scheme.surface,
+      visualDensity: VisualDensity.standard,
+      textTheme: ThemeData(brightness: brightness).textTheme
+          .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface),
+      appBarTheme: AppBarTheme(
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        backgroundColor: scheme.surface.withValues(alpha: 0.94),
+        foregroundColor: scheme.onSurface,
+        surfaceTintColor: Colors.transparent,
+        toolbarHeight: 76,
+        titleSpacing: 16,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+        ),
+      ),
+      cardTheme: CardThemeData(
+        color: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 12,
+        shadowColor: scheme.shadow.withValues(alpha: 0.24),
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.55),
+          ),
+        ),
+      ),
+      iconTheme: IconThemeData(color: scheme.onSurfaceVariant, size: 24),
+      dividerTheme: DividerThemeData(
+        color: scheme.outlineVariant,
+        thickness: 1,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: scheme.outlineVariant),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: scheme.primary, width: 2),
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        linearTrackColor: scheme.surfaceContainerHighest,
+        color: scheme.primary,
+        linearMinHeight: 7,
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style:
             FilledButton.styleFrom(

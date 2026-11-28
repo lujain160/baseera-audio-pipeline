@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:basira_mobile/main.dart' show BasiraApp;
 import 'package:basira_mobile/screens/home_screen.dart';
 import 'package:basira_mobile/services/api_service.dart';
@@ -18,6 +20,9 @@ class _UnusedAudioCaptureService implements AudioCaptureService {
   }
 
   @override
+  Future<void> cancelCapture() async {}
+
+  @override
   Future<void> deleteRecording(String path) async {}
 }
 
@@ -32,9 +37,34 @@ class _TestAudioCaptureService implements AudioCaptureService {
   }
 
   @override
+  Future<void> cancelCapture() async {}
+
+  @override
   Future<void> deleteRecording(String path) async {
     deleteCount++;
   }
+}
+
+class _CancellableAudioCaptureService implements AudioCaptureService {
+  final Completer<String> _capture = Completer<String>();
+  bool cancelled = false;
+
+  @override
+  Future<String> captureTenSeconds({
+    required void Function(int secondsRemaining) onCountdown,
+  }) {
+    onCountdown(10);
+    return _capture.future;
+  }
+
+  @override
+  Future<void> cancelCapture() async {
+    cancelled = true;
+    _capture.completeError(const AudioCaptureCancelledException());
+  }
+
+  @override
+  Future<void> deleteRecording(String path) async {}
 }
 
 void main() {
@@ -66,6 +96,10 @@ void main() {
     );
     final recordButton = tester.widget<FilledButton>(find.byType(FilledButton));
     expect(recordButton.onPressed, isNull);
+    final importButton = tester.widget<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, 'اختيار تسجيل صوتي محفوظ'),
+    );
+    expect(importButton.onPressed, isNull);
     apiService.close();
   });
 
@@ -173,6 +207,44 @@ void main() {
     await tester.tap(find.byTooltip('حذف توضيح حالة التسجيل'));
     await tester.pumpAndSettle();
     expect(find.text('حالة التسجيل'), findsNothing);
+    apiService.close();
+  });
+
+  testWidgets('user can stop a recording before the countdown ends', (
+    tester,
+  ) async {
+    final apiService = ApiService(
+      baseUrl: 'http://example.test',
+      client: MockClient((_) async => throw StateError('Unexpected API call')),
+    );
+    final audioCaptureService = _CancellableAudioCaptureService();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomeScreen(
+          demoMode: true,
+          apiService: apiService,
+          audioCaptureService: audioCaptureService,
+          featureExtractor: SyntheticDemoFeatureExtractor(),
+          isDarkMode: false,
+          seedColor: const Color(0xff607d8b),
+          onToggleTheme: () {},
+          onColorSelected: (_) {},
+        ),
+      ),
+    );
+
+    await tester.tap(find.byType(FilledButton).first);
+    await tester.pump();
+    expect(find.text('إلغاء المعاينة'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('إلغاء المعاينة'));
+    await tester.pump();
+    await tester.tap(find.text('إلغاء المعاينة'));
+    await tester.pumpAndSettle();
+
+    expect(audioCaptureService.cancelled, isTrue);
+    expect(find.text('إلغاء المعاينة'), findsNothing);
+    expect(find.textContaining('حالة التسجيل'), findsNothing);
     apiService.close();
   });
 }
